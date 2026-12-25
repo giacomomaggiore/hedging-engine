@@ -6,4 +6,3 @@ Use [README.MD](./README.MD) for requirements and [GLOSSARY.md](./GLOSSARY.md) f
 - Keep the design minimal. Use the personal site and NW pages as visual references only.
 - Use short comments for non-obvious logic and plain language in the UI and docs. Link to reliable external references where useful.
 - Resolve Gate A before implementing dividend-dependent finance code or training production models.
-- The intended host is `hedging.giacomomaggiore.com`. Do not deploy without approval.

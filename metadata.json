@@ -1,0 +1,139 @@
+{
+  "schemaVersion": 1,
+  "verifiedOn": "2026-12-24",
+  "usage": "local_only",
+  "replayStatus": "pending_verified_closes_and_ledger_inputs",
+  "historyPolicy": {
+    "firstCommonReferenceDate": "2010-06-29",
+    "firstVerifiedCommonDate": null,
+    "calibration": "Use each asset's first verified observation through a recorded cutoff strictly before the replay starts. Strategies without sufficient warm-up or an eligible artifact remain unavailable."
+  },
+  "pricePolicy": {
+    "requiredBasis": "Split-adjusted close without dividend or capital-gain adjustments, or as-traded closes with verified splits applied by the app.",
+    "snapshotField": "adjusted_price",
+    "snapshotUse": "Local research only. These are not verified split-only closes. Source paths are relative to the sibling financial-analyses repository and are not runtime dependencies.",
+    "sharedDateCheck": {
+      "from": "2020-01-02",
+      "through": "2026-09-30",
+      "rowsPerAsset": 1695,
+      "comparison": "All seven snapshots have identical dates over this interval. This is not an independent exchange-calendar check."
+    },
+    "providerChecks": [
+      {
+        "name": "Yahoo Finance",
+        "url": "https://help.yahoo.com/kb/finance-for-web/SLN2310.html",
+        "finding": "Selected candidate for permitted local use. Split-only Close was spot-checked for SPY and TSLA. Full coverage remains unverified; do not redistribute Yahoo price data or automate collection without permission."
+      },
+      {
+        "name": "Alpha Vantage",
+        "url": "https://www.alphavantage.co/documentation/#daily",
+        "finding": "Documents as-traded daily closes. Free access is limited to the latest 100 observations; full history requires a premium key and does not establish redistribution rights."
+      },
+      {
+        "name": "Twelve Data",
+        "url": "https://twelvedata.com/terms",
+        "finding": "Potential licensed source. External display and static browser distribution need express authorization; no entitlement was verified."
+      }
+    ]
+  },
+  "assets": [
+    {
+      "ticker": "SPY",
+      "name": "State Street SPDR S&P 500 ETF Trust",
+      "type": "etf",
+      "currency": "USD",
+      "exchange": "NYSE Arca",
+      "snapshot": { "path": "data/SPY.CSV", "from": "1993-01-29", "through": "2026-09-30", "rows": 8475, "sha256": "6c9d6023ae0aa176a55527882fec5b52e5992f095afc4dd4c4a2e7ca0a6e6029" },
+      "closeReference": "https://finance.yahoo.com/quote/SPY/history/?period1=1789603200&period2=1790035200",
+      "dividends": {
+        "status": "issuer_history_checked",
+        "sources": ["https://www.ssga.com/us/en/intermediary/resources/documents/etf-dividend-distributions"],
+        "finding": "Issuer workbook had 137 SPY rows with ex-date, payable date and amount; 31 ex-dates fell between January 2019 and the local snapshot end. Announcement times and reuse rights were not verified."
+      }
+    },
+    {
+      "ticker": "TSLA",
+      "name": "Tesla, Inc.",
+      "type": "stock",
+      "currency": "USD",
+      "exchange": "Nasdaq",
+      "snapshot": { "path": "data/07_survivorship_bias/snapshot_prices/TSLA.CSV", "from": "2010-06-29", "through": "2026-10-30", "rows": 4111, "sha256": "8cf57b3a545b7932ed917255478386a5ea3c530f0c9b5a3f2a3c6735a13ca38e" },
+      "closeReference": "https://finance.yahoo.com/quote/TSLA/history/?period1=1661299200&period2=1661731200",
+      "dividends": {
+        "status": "no_cash_history_reported",
+        "sources": ["https://stockanalysis.com/stocks/tsla/dividend/"],
+        "finding": "Secondary source reports no dividend history. Confirm against issuer filings before treating the replay dividend ledger as empty. The August 2022 split was spot-checked; a full split reconciliation is pending."
+      }
+    },
+    {
+      "ticker": "VT",
+      "name": "Vanguard Total World Stock ETF",
+      "type": "etf",
+      "currency": "USD",
+      "exchange": "NYSE Arca",
+      "snapshot": { "path": "data/VT.CSV", "from": "2008-06-26", "through": "2026-09-30", "rows": 4594, "sha256": "b74f47b36f45652c5f4befa3fb798f157e6278a0187fe22ebb98eb1531308198" },
+      "closeReference": "https://stockanalysis.com/etf/vt/history/",
+      "dividends": {
+        "status": "secondary_history_checked",
+        "sources": ["https://advisors.vanguard.com/investments/products/vt/vanguard-total-world-stock-etf", "https://stockanalysis.com/etf/vt/dividend/"],
+        "finding": "Vanguard confirms the global equity fund. The public secondary table shows quarterly cash amounts, ex-dates and pay dates, but does not establish full replay-window coverage or reuse rights."
+      }
+    },
+    {
+      "ticker": "MSFT",
+      "name": "Microsoft Corporation",
+      "type": "stock",
+      "currency": "USD",
+      "exchange": "Nasdaq",
+      "snapshot": { "path": "data/07_survivorship_bias/snapshot_prices/MSFT.CSV", "from": "1986-03-13", "through": "2026-10-30", "rows": 10238, "sha256": "babca17d2ec8ac24d22d283074c4946d6fe46e2754b37b380f2d0a5f158f3b6b" },
+      "closeReference": "https://www.microsoft.com/en-us/investor/stock-lookup",
+      "dividends": {
+        "status": "issuer_history_checked",
+        "sources": ["https://www.microsoft.com/en-us/investor/dividends-and-stock-history"],
+        "finding": "Issuer workbook includes amount, announcement date, ex-date and payable date. Microsoft also offers a split-adjusted close lookup. Full reconciliation and reuse rights remain pending."
+      }
+    },
+    {
+      "ticker": "AAPL",
+      "name": "Apple Inc.",
+      "type": "stock",
+      "currency": "USD",
+      "exchange": "Nasdaq",
+      "snapshot": { "path": "data/07_survivorship_bias/snapshot_prices/AAPL.CSV", "from": "1980-12-12", "through": "2026-10-30", "rows": 11564, "sha256": "3bb4a29bd40ed79f0d14a157bef748f538deb6d565058977ae1ab3de8b0f502a" },
+      "closeReference": "https://stockanalysis.com/stocks/aapl/history/",
+      "dividends": {
+        "status": "issuer_and_secondary_sources_identified",
+        "sources": ["https://investor.apple.com/dividend-history/default.aspx", "https://stockanalysis.com/stocks/aapl/dividend/"],
+        "finding": "Apple supplies declared, record and payable dates, explicitly not ex-dates, and amounts are not split-adjusted. Reconcile with ex-date records and the August 2020 four-for-one split before use."
+      }
+    },
+    {
+      "ticker": "AMZN",
+      "name": "Amazon.com, Inc.",
+      "type": "stock",
+      "currency": "USD",
+      "exchange": "Nasdaq",
+      "snapshot": { "path": "data/07_survivorship_bias/snapshot_prices/AMZN.CSV", "from": "1997-05-15", "through": "2026-10-30", "rows": 7412, "sha256": "f9f474dcc2de547ab4f1b232acf8852576c348de9cfccca188e424b20d716ae9" },
+      "closeReference": "https://stockanalysis.com/stocks/amzn/history/",
+      "dividends": {
+        "status": "no_cash_history_reported",
+        "sources": ["https://stockanalysis.com/stocks/amzn/dividend/", "https://companiesmarketcap.com/amazon/stock-splits/"],
+        "finding": "Secondary source reports no dividend history. Confirm against issuer filings before treating the ledger as empty; reconcile the 2022 twenty-for-one split separately."
+      }
+    },
+    {
+      "ticker": "NVDA",
+      "name": "NVIDIA Corporation",
+      "type": "stock",
+      "currency": "USD",
+      "exchange": "Nasdaq",
+      "snapshot": { "path": "data/07_survivorship_bias/snapshot_prices/NVDA.CSV", "from": "1999-01-22", "through": "2026-10-30", "rows": 6987, "sha256": "8d4fd8abd7b5d5a7380d79111a0cb5a9ef302099e37bcc82ec1b8926b82a7635" },
+      "closeReference": "https://stockanalysis.com/stocks/nvda/history/",
+      "dividends": {
+        "status": "issuer_sample_and_secondary_history_checked",
+        "sources": ["https://nvidianews.nvidia.com/news/nvidia-announces-financial-results-for-first-quarter-fiscal-2025", "https://stockanalysis.com/stocks/nvda/dividend/"],
+        "finding": "Issuer confirms the 2024 ten-for-one split and June 28 payment; secondary table also shows the ex-date and split-adjusted amount. Reconcile the full history and share basis before use."
+      }
+    }
+  ]
+}

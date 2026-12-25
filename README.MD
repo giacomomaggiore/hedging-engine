@@ -9,7 +9,7 @@
 
 Build an educational, interactive historical replay of **a seller hedging one synthetic European call or put with stock and cash**. The audience is finance students familiar with Greeks and probability. This is not portfolio insurance, an option recommendation engine, a broker simulator, or a historical quoted-option P&L backtest.
 
-The user chooses SPY or TSLA, a historical start date, strike, maturity and trading/model parameters. Eight stock-and-cash strategies run on the same contract and historical path. Three vertically stacked, synchronized charts show price, stock holdings and hedge portfolio value. The replay fits within a desktop viewport without page scrolling. A separate `/docs` route explains the mathematics, implementation and limitations.
+The user chooses an instrument from the [asset inventory](./metadata.json), a historical start date, strike, maturity and trading/model parameters. Eight stock-and-cash strategies run on the same contract and historical path. Three vertically stacked, synchronized charts show price, stock holdings and hedge portfolio value. The replay fits within a desktop viewport without page scrolling. A separate `/docs` route explains the mathematics, implementation and limitations.
 
 This folder is the standalone app root. The owner will initialize its Git repository. The sibling research repository is a development reference only: the app must not depend at runtime or build time on its notebooks, absolute filesystem paths, sibling projects or private session files. See the [glossary](./GLOSSARY.md) for the accounting terms used here.
 
@@ -26,23 +26,23 @@ Do not implement by executing the notebook in a web request. Do not label mock c
 | Alignment | Shared time domain/cursor and identical horizontal plot margins; separate vertical scales |
 | Layout | No page scrolling at 1440 x 900 or larger at normal browser zoom; smaller screens may scroll |
 | Explanations | Compact contextual help on the replay; full mathematics and theory on `/docs`, which may scroll |
-| Instruments | SPY and TSLA initially; adding more later must be possible without changing the financial engine |
+| Instruments | Target universe: SPY, TSLA, VT, MSFT, AAPL, AMZN and NVDA. No European listings for now. Listing a ticker in the [asset inventory](./metadata.json) does not mean it is replay-ready. |
 | Contracts | European calls and puts; strike 80%-120% of initial spot; maturity 5-63 trading sessions |
-| History | Replay from 2020 onward; calibration, model training and model selection use pre-2020 observations only |
+| History | Show prices from the first verified common session across the seven assets. A strategy becomes available only when its warm-up, model and ledger requirements are met. |
 | Strategies | All eight methods in Section 5; arbitrary supported strike and maturity must work, not just ATM 21-session calls |
 | Starting premium | User chooses Black-Scholes or Heston; the resulting premium is common to every strategy |
 | Black-Scholes volatility | Editable |
-| Heston parameters | Asset-specific, frozen from pre-2020 calibration; read-only in the app |
+| Heston parameters | Asset-specific, fitted from that asset's first verified observation through a recorded cutoff before the selected replay starts; frozen in the artifact and read-only in the app |
 | Heston variance state | Causal historical estimate, read-only; not latent variance and not option-implied variance |
 | Training | Offline conditional model training; browser inference; no user-triggered training |
 | Funding | Historical USD overnight reference for positive cash; reference plus adjustable borrowing spread for negative cash |
 | Dividends | Evaluate causal continuous-yield pricing with separate realized dividend accounting first; compare it with discrete-dividend pricing. If needed payment dates cannot be verified, block affected replays unless the owner approves an approximation. Approve the convention before implementation. |
-| Market data | Agent may obtain free sources, verify them and bundle reproducible snapshots; check redistribution rights separately |
+| Market data | Use permitted local Yahoo Finance `Close` data as the price source candidate. Verify coverage and share basis; do not bundle or publish Yahoo data. |
 | Shorting | Fractional long/short holdings allowed; no stock-borrow fees, collateral restrictions or margin calls |
 | Architecture | Next.js static export with TypeScript and React; browser replay and inference; offline Python preparation/training; no paid API or always-on backend |
 | Language | English only initially |
 | Interaction | Play, pause, scrub; individually selectable strategies; replay/settings export if straightforward |
-| Publication | No accounts, live trading or brokerage integration; do not deploy without authorization |
+| Usage | Local-only app. No public deployment, accounts, live trading or brokerage integration. |
 
 Choices marked **recommended** below are engineering/design proposals, not additional statements made by the owner. Domain bounds, numerical tolerances and performance targets must be recorded and validated, not represented as measurements already achieved.
 
@@ -65,7 +65,7 @@ Read these sources before implementation:
 4. [Project log](../financial-analyses/08_HEDGING/NOTES/LOG.md), especially the final 2026-12-23 production-budget reproduction.
 5. [Earlier audit](../financial-analyses/08_HEDGING/OUTPUT/08_AUDIT_AND_RESULTS.md), recognizing that its opening warning says the Tesla neural comparison is superseded.
 6. [Focused hedging tests](../financial-analyses/tests/test_hedging.py).
-7. [Shared data loader](../financial-analyses/helpers/data.py). The original handoff also referenced research metadata at `data/metadata.csv`; its availability has not been verified for this checkout.
+7. [Shared data loader](../financial-analyses/helpers/data.py) and [research metadata](../financial-analyses/data/metadata.csv).
 
 ### 2.1 Useful source functions
 
@@ -86,16 +86,16 @@ The notebook uses 2,048 training, 512 validation and 256 simulated test paths; s
 
 The 2026-12-23 log records a full-budget reproduction of the existing exports. That verifies the configured notebook, not flexible contracts, dividends, borrowing spreads, numerical convergence, input provenance or browser inference. The notebook prints model fingerprints; do not assume deployable trained checkpoint files exist.
 
-Historical inputs recorded by the original handoff. Paths are relative to the sibling research repository and have not been verified for this checkout:
+Historical inputs verified against the original handoff and copied to `data/research-local/` for local research only. This directory is Git-ignored and must not be served by the app. Source paths below are relative to the sibling research repository:
 
 | Input | Coverage | SHA-256 |
 |---|---|---|
 | SPY adjusted closes (`data/SPY.CSV`) | 1993-01-29 to 2026-09-30 | `6c9d6023ae0aa176a55527882fec5b52e5992f095afc4dd4c4a2e7ca0a6e6029` |
 | TSLA snapshot adjusted closes (`data/07_survivorship_bias/snapshot_prices/TSLA.CSV`) | 2010-06-29 to 2026-10-30 | `8cf57b3a545b7932ed917255478386a5ea3c530f0c9b5a3f2a3c6735a13ca38e` |
 
-These files have only `date,adjusted_price`. SPY's source/distribution treatment remains unverified in the project. TSLA is a normalized constituent-snapshot series labeled Yahoo, with identity, currency and adjustment treatment not independently verified. They are research references, **not sufficient inputs for the agreed dividend-aware ledger**.
+The copies match the original hashes and contain 8,475 SPY rows and 4,111 TSLA rows. Both have only `date,adjusted_price`, strictly increasing dates and positive finite prices. These checks do not prove session coverage or adjustment semantics. SPY's provider and dividend treatment remain unverified. TSLA is a normalized constituent-snapshot series labeled Yahoo, with identity, currency and adjustment treatment not independently verified. Neither file is approved for the dividend-aware ledger or public redistribution.
 
-The source replay and early-2020 cases have already been inspected. Describe future historical app comparisons as exploratory. Do not call the 2020 onward display a pristine holdout or infer statistical superiority from a single replay.
+The source replay and early-2020 cases have already been inspected. Describe historical app comparisons as exploratory even when their model artifacts predate the selected replay. Do not infer statistical superiority from a single replay.
 
 ### 2.2 Relationship to the visual prototype
 
@@ -126,9 +126,16 @@ A file containing retrospectively reported dividends does not establish when tho
 
 Gate A is intentionally unresolved at the owner's request. Build generic UI scaffolding if useful, but do not invent missing research assumptions merely to complete the app.
 
+#### Data findings (2026-12-24)
+
+- **SPY distributions:** The [State Street historical distributions workbook](https://www.ssga.com/us/en/intermediary/resources/documents/etf-dividend-distributions) contains 137 SPY rows, all with an ex-date, payable date and dividend amount. The 31 ex-dates from January 2019 through the end of the SPY price snapshot have payment delays of up to 47 calendar days. For example, the September 18, 2026 entitlement has an October 30 payment date, after the price snapshot ends. The workbook does not establish when amounts became public; redistribution permission was not verified.
+- **Daily closes and splits:** [Yahoo Finance's SPY history](https://finance.yahoo.com/quote/SPY/history/) distinguishes split-only `Close` from dividend-adjusted `Adj Close`. Use `Close` for permitted local access; local use does not authorize automated collection. Verify full session coverage and reconcile the share basis against issuer or exchange corporate-action records. The adjusted-price research files first overlap on 2010-06-29; this is a candidate start, not a verified replay start. TSLA's event history and lack of cash dividends over the extended replay window still need independent verification.
+- **Funding:** The [New York Fed's EFFR CSV endpoint](https://markets.newyorkfed.org/api/rates/unsecured/effr/search.csv?startDate=2020-01-02&endDate=2020-01-08&type=rate) returned percentage quotes and effective dates, not publication timestamps. The [publication policy](https://www.newyorkfed.org/markets/reference-rates/additional-information-about-reference-rates#effr_obfr_details_on_publication_and_revisions) specifies next Fed business day around 9 a.m. Eastern, with possible same-day revisions. The EFFR methodology changed in March 2016; verify historical coverage and release timing before using the earlier regime. Use original releases if available; otherwise justify a conservative availability rule for revised values before using them. The [New York Fed terms](https://www.newyorkfed.org/privacy/termsofuse) allow sharing subject to conditions, including a reference-rate notice and disclaimer.
+- **Proposed convention, not approved:** For continuous-yield pricing, start by testing the last 365 calendar days of SPY cash distributions paid strictly before the decision date, divided by the current split-only close. This avoids needing announcement timestamps for the forecast. For the ledger, record the entitlement on the ex-date and move it to spendable cash on the verified payment date. Discrete-dividend pricing could model quarterly timing more closely but still needs a point-in-time announcement history or a separately validated forecast. Keep trading-session variance time separate from calendar-time funding. Close the gate only after verifying prices and events, deciding how to value unpaid entitlements at expiry and converting published rate quotes under an approved clock convention.
+
 ### 3.2 Gate B: conditional policy feasibility
 
-Before promising the full control domain, run an offline feasibility spike for both option types, both assets, 5-63-session maturities and 80%-120% strikes with the agreed ledger. Establish:
+Before promising the full control domain, run an offline feasibility spike for both option types and each target asset, 5-63-session maturities and 80%-120% strikes with the agreed ledger. Establish:
 
 - Exact policy inputs, supported parameter/state ranges and all output units.
 - How inception premium family, historical funding, borrowing spread, costs, rebalance interval, dividend assumptions and previous holdings enter training/inference.
@@ -158,7 +165,7 @@ Here $S_n$ and $K$ must use the same documented share basis. The contract is syn
 - Choose start dates from verified sessions. A calendar date on a closure maps to the next available trading session, with the mapping displayed; never silently move the date.
 - Expiry is exactly $N$ subsequent return intervals, requiring $N+1$ prices. $N$ is an integer from 5 to 63, not calendar days.
 - Set $K=mS_0$, with $m$ from 0.80 to 1.20. Keep $K$ fixed in the contract's consistent share basis.
-- Replay starts in 2020 or later, with sufficient pre-start data for the variance/dividend estimators and a complete future expiry window.
+- Show price history from the first verified common session. A contract needs a complete expiry window and verified ledger inputs. A strategy that lacks the required warm-up or a validated model with a cutoff before inception is unavailable for that contract; show the reason without hiding the price history or other valid comparisons.
 - Limit valid latest start dates dynamically by asset and maturity. Never shorten a contract or forward-fill missing prices to force it to fit.
 - A fractional hedge holding $h_n$ is held after the decision at $t_n$ and before the next interval. A short call usually has positive stock hedge holdings; a short put usually has negative holdings. These are hedger positions, not the liability's signed Greek.
 
@@ -322,7 +329,7 @@ $$
 
 Under the pricing measure replace the stock drift by the chosen reference-rate/dividend convention and specify the variance parameters under $\mathbb Q$. Physical return history does **not** identify option-implied variance risk premia.
 
-Recommended continuation of the pilot: use each asset's fitted physical variance parameters as its pricing variance parameters, explicitly labeled a modeling assumption. This changes the old Tesla replay, whose pricing parameters remained SPY-based. Do not promise parity with old Tesla results after making this change. Asset-specific pre-2020 pricing calibration is required by the agreed app design; it is still not calibration to option quotes.
+Recommended continuation of the pilot: use each asset's fitted physical variance parameters as its pricing variance parameters, explicitly labeled a modeling assumption. This changes the old Tesla replay, whose pricing parameters remained SPY-based. Do not promise parity with old Tesla results after making this change. Use asset-specific calibration with a recorded cutoff strictly before inception; this is not calibration to option quotes.
 
 The existing calibration fixes $\kappa=2$ per year and fits $\mu,\theta,\xi,\rho$ to four daily-return moments with multiple starts. Reuse as an investigated starting point, not as proof of identification. Record seed, starts, parameter bounds, objective weighting, fit residuals and stability checks. Investigate estimates at bounds or material seed sensitivity before freezing artifacts.
 
@@ -429,8 +436,8 @@ Condition ridge features on contract descriptors and any relevant reference-stat
 
 ### 6.1 Chronology and matching
 
-- Use only data available by 2019-12-31 for calibration, empirical initialization pools, standardization, training design and model selection. Pre-2020 source revisions/adjustments still require provenance disclosure.
-- Historical 2020 onward observations provide causal decision inputs during replay; they must not become fitting targets or hyperparameter-selection samples.
+- Fit each asset from its first verified observation through a recorded cutoff strictly before the selected replay starts. Use only information available by that cutoff for calibration, empirical initialization pools, standardization, training design and model selection. Disclose source revisions and adjustments.
+- Train offline and freeze each artifact at its cutoff. A replay may use an eligible artifact and causal inputs observed during the contract, but that contract's outcomes may not fit or tune the artifact. Do not run training in response to changing the start date.
 - Generate independent simulated training, validation and test paths with recorded seeds. Sharing test futures with premium or delta simulations is prohibited.
 - Give learned methods matched physical paths, contract draws, initial capitals, available information and ledger assumptions wherever comparing their performance. Different feature maps/penalties remain differences and must be disclosed.
 - Include sufficient pre-contract simulated history to initialize the same causal estimator used in history. Do not give latent variance to a method replayed with estimated variance.
@@ -448,7 +455,7 @@ Only strike and maturity bounds below are owner-fixed. Other entries are recomme
 | Option | Call or put, European |
 | Strike / initial spot | 0.80-1.20; recommended UI step 0.01 |
 | Maturity | 5-63 sessions, integer |
-| Replay dates | Verified sessions from 2020 onward with full history/warm-up/expiry |
+| Replay dates | From the first verified common session, subject to complete expiry and valid ledger inputs; strategy availability also depends on warm-up and model cutoff |
 | BS volatility | Proposed 5%-150% annualized; percentage display, decimal engine input |
 | Proportional cost | Proposed 0-30 bp per dollar traded, one-way |
 | Borrowing spread | Proposed 0-1,000 bp annually above the reference; not stock borrow |
@@ -549,23 +556,14 @@ If straightforward, provide one settings/manifest JSON and a ledger CSV for the 
 
 ## 8. `/docs`: required content
 
-The new agent must implement readable mathematical documentation, not simply link to the notebook. Recommended Markdown/MDX rendered with KaTeX, accessible headings, anchor links and examples. Use the same formulas/units/constants as the actual engine.
+The documentation is written in [content.mdx](./src/app/docs/content.mdx); [page.tsx](./src/app/docs/page.tsx) supplies the route metadata and article styling. Until the replay workspace is built, the same documentation appears at `/` and `/docs/`. Edit the MDX prose and formulas directly: `$...$` renders inline math, `$$...$$` renders a centered equation, and standard Markdown links add references inside the explanation. Run `npm ci` and `npm run dev`, then open `http://localhost:3000/` or `http://localhost:3000/docs/` to preview. Run `npm run build` to verify the static export. The docs explain the methods; replay data and financial implementations are tracked separately in this specification.
 
-Required chapters:
+The page follows the agreed two-chapter outline:
 
-1. **What is being hedged:** short calls/puts, European cash settlement, premium versus payoff, why shares offset exposure, put-hedge signs.
-2. **Self-financing accounting:** stock/cash/receivable ledger, borrowing and lending, actual-day accrual, costs, entry and liquidation, dividends and splits.
-3. **Black-Scholes:** assumptions, normal distribution, call/put values and Greeks, volatility/time units, expiry limits, model misspecification.
-4. **Heston:** physical versus pricing measures, parameters and units, estimated versus latent variance, calibration limits, pricing/delta numerical methods and why price delta is not generally minimum-variance hedging.
-5. **Simple baselines and bands:** fixed holdings, no hedge, discrete trading and turnover; no claim that an arbitrary band is optimal.
-6. **Conditional deep hedging:** observables, account state, terminal-MSE objective, simulation training, validation, inference and domain limits.
-7. **Signatures:** iterated integrals, causal prefixes, Chen's identity, truncation, standardization, ridge versus numerically optimized policy and why frictions break the simple regression objective.
-8. **A worked numerical ledger:** include call and put cases, at least one weekend accrual, negative cash/borrowing spread, a dividend or a declared no-dividend example, transaction costs and final settlement. Reconcile each number with an executable fixture.
-9. **How to read the app:** plot semantics, premium-family changes, units, terminal error versus intermediate value, settings dependencies.
-10. **Data/methodology/reproducibility:** source identifiers, snapshot dates, licensing/redistribution, publication lags, chronological cutoff, artifacts, seeds and update procedure.
-11. **Limitations:** synthetic not quoted options; same-close execution; incomplete stochastic-volatility hedging; no margin/stock lending; calibration/sampling/optimization uncertainty; exploratory historical examples and lack of universal ranking.
+1. **Pricing models:** Black–Scholes and Heston.
+2. **Hedging strategies:** no hedge, fixed stock holding, Black–Scholes delta, Black–Scholes delta with a no-trade band, Heston price delta, conditional neural hedge, conditional signature hedge, and the frictionless ridge signature benchmark.
 
-References can start from the existing project: Heston (1993), Black-Scholes (1973), the deep-hedging paper by Buhler et al., and the signature references already linked in the project brief. Verify bibliographic details and explain only claims supported by the actual implementation. Do not copy copyrighted exposition or reproduce inaccessible papers.
+Use plain language, intuition and formulas for each. Use KaTeX for inline `$...$` and display `$$...$$` math. Place external references within the relevant explanation. The docs are a reading page, not an interactive dashboard. Keep model, account and data claims consistent with the validated engine as it is implemented; distinguish proposed methods from verified functionality. Do not copy copyrighted exposition or reproduce inaccessible papers.
 
 ## 9. Data preparation and provenance
 
@@ -670,7 +668,7 @@ The new agent must supply focused automated tests for:
 7. Causality: perturbing all later prices/dividends/rates must not change earlier holdings, estimator values or eligible information.
 8. No-trade-band equality, entry semantics, rebalance schedule, zero-cost/zero-spread reductions and final liquidation.
 9. Python/TypeScript ledger, feature and inference parity, including signature prefix updates and neural feature ordering.
-10. Conditional-model corners: calls/puts, 5/63 sessions, 80%/120% strikes, both premium families, both assets and every advertised cost/funding/frequency regime.
+10. Conditional-model corners: calls/puts, 5/63 sessions, 80%/120% strikes, both premium families, every supported asset and every advertised cost/funding/frequency regime.
 
 For rate/dividend parity tests, ensure the claimed analytical identity actually applies: an approximation based on continuous yield need not equal a discrete-dividend formula. Do not weaken a failing test to validate the wrong model.
 
@@ -709,7 +707,7 @@ A handoff is complete only when the app can run from this app root without the o
 6. Implement the browser engine/worker and satisfy Gate C before connecting attractive charts to unverified outputs.
 7. Build the one-screen replay and `/docs`; add export if straightforward, without expanding into the rejected experiment bench.
 8. Run numerical, chronological, browser/layout and accessibility tests; document measured results and limitations.
-9. Ask for owner review before deployment/publication. Do not make superiority claims, publish datasets with unresolved rights or silently reduce scope.
+9. Verify the local build and replay. Do not deploy, redistribute the datasets, make superiority claims or silently reduce scope.
 
 The first research decision for the next agent is **the dividend/corporate-action/clock convention**, not chart-library selection. The largest technical risk is **validated conditional policies plus consistent realistic accounting across the full UI domain**, not drawing the three charts.
 
@@ -726,5 +724,5 @@ The first research decision for the next agent is **the dividend/corporate-actio
 - [ ] Contextual help is accessible; `/docs` contains the actual implemented theory and caveats.
 - [ ] No experiment bench, accounts, live trading or always-on backend.
 - [ ] Standalone reproduction/build/test instructions and validated artifacts live in the new repo.
-- [ ] Remaining limitations reported honestly; no publication or deployment without authorization.
+- [ ] Remaining limitations reported honestly; no publication or deployment.
 # hedging-engine
