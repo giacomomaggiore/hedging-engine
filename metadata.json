@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "verifiedOn": "2026-12-24",
-  "usage": "local_only",
+  "usage": "public_target_pending_data_and_permission_verification",
   "replayStatus": "pending_verified_closes_and_ledger_inputs",
   "historyPolicy": {
     "firstCommonReferenceDate": "2010-06-29",
@@ -13,16 +13,16 @@
     "snapshotField": "adjusted_price",
     "snapshotUse": "Local research only. These are not verified split-only closes. Source paths are relative to the sibling financial-analyses repository and are not runtime dependencies.",
     "sharedDateCheck": {
-      "from": "2020-01-02",
+      "from": "2010-06-29",
       "through": "2026-09-30",
-      "rowsPerAsset": 1695,
-      "comparison": "All seven snapshots have identical dates over this interval. This is not an independent exchange-calendar check."
+      "rowsPerAsset": 4089,
+      "comparison": "All seven research snapshots have identical dates over this interval. The dates also match Cboe's independently published daily positive-volume records for NASDAQ and NYSE Arca, but historical early closes and price/share basis are not verified."
     },
     "providerChecks": [
       {
         "name": "Yahoo Finance",
         "url": "https://help.yahoo.com/kb/finance-for-web/SLN2310.html",
-        "finding": "Selected candidate for permitted local use. Split-only Close was spot-checked for SPY and TSLA. Full coverage remains unverified; do not redistribute Yahoo price data or automate collection without permission."
+        "finding": "Candidate split-only Close source. Yahoo labels Close as split-adjusted for all seven assets, but full coverage and share basis remain unverified. On 2026-12-26 the owner confirmed permission for automated Yahoo price/corporate-action collection and publication for all seven tickers. A chart API request returned HTTP 429; no full snapshot was acquired."
       },
       {
         "name": "Alpha Vantage",

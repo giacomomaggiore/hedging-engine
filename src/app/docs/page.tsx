@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Children, isValidElement } from "react";
 import type { ComponentProps, ReactNode } from "react";
 import Article from "./content.mdx";
 
@@ -32,8 +33,15 @@ const chapters = [
   },
 ];
 
+function headingText(children: ReactNode): string {
+  return Children.toArray(children).map((child) => {
+    if (isValidElement<{ children?: ReactNode }>(child)) return headingText(child.props.children);
+    return typeof child === "string" || typeof child === "number" ? String(child) : "";
+  }).join("");
+}
+
 function headingId(children: ReactNode) {
-  return String(children)
+  return headingText(children)
     .normalize("NFKD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()

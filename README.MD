@@ -3,7 +3,7 @@
 - **Date:** 2026-12-23.
 - **Owner:** Giacomo Maggiore.
 - **Audience:** a new implementation agent working from this app folder with no conversation history.
-- **Status:** requirements and implementation design, not an implemented or validated app. The dividend convention requires investigation and owner approval before dependent financial code or model training is implemented.
+- **Status:** requirements and implementation design, not an implemented or validated app. The owner selected the dividend conventions; Gate A remains open pending data, rate and accounting verification before dependent financial code or production training.
 
 ## 1. Read this first
 
@@ -11,7 +11,9 @@ Build an educational, interactive historical replay of **a seller hedging one sy
 
 The user chooses an instrument from the [asset inventory](./metadata.json), a historical start date, strike, maturity and trading/model parameters. Eight stock-and-cash strategies run on the same contract and historical path. Three vertically stacked, synchronized charts show price, stock holdings and hedge portfolio value. The replay fits within a desktop viewport without page scrolling. A separate `/docs` route explains the mathematics, implementation and limitations.
 
-This folder is the standalone app root. The owner will initialize its Git repository. The sibling research repository is a development reference only: the app must not depend at runtime or build time on its notebooks, absolute filesystem paths, sibling projects or private session files. See the [glossary](./GLOSSARY.md) for the accounting terms used here.
+Follow the phased [implementation plan](./IMPLEMENTATION_PLAN.md); current source checks and blockers are in [data and ledger verification](./docs/data-ledger-verification.md).
+
+This folder is the standalone app root. The sibling research repository is a development reference only: the app must not depend at runtime or build time on its notebooks, absolute filesystem paths, sibling projects or private session files. See the [glossary](./GLOSSARY.md) for the accounting terms used here.
 
 Do not implement by executing the notebook in a web request. Do not label mock curves or stale notebook outputs as freshly calculated results. Do not silently substitute a different strategy when an artifact is missing.
 
@@ -31,18 +33,20 @@ Do not implement by executing the notebook in a web request. Do not label mock c
 | History | Show prices from the first verified common session across the seven assets. A strategy becomes available only when its warm-up, model and ledger requirements are met. |
 | Strategies | All eight methods in Section 5; arbitrary supported strike and maturity must work, not just ATM 21-session calls |
 | Starting premium | User chooses Black-Scholes or Heston; the resulting premium is common to every strategy |
-| Black-Scholes volatility | Editable |
+| Replay inputs | Asset, start date, call/put, strike, maturity, premium model, rebalancing frequency, BS no-trade band and fixed stock holding |
+| Black-Scholes volatility | Read-only model assumption, set at inception without future data and held constant within the replay |
 | Heston parameters | Asset-specific, fitted from that asset's first verified observation through a recorded cutoff before the selected replay starts; frozen in the artifact and read-only in the app |
 | Heston variance state | Causal historical estimate, read-only; not latent variance and not option-implied variance |
 | Training | Offline conditional model training; browser inference; no user-triggered training |
-| Funding | Historical USD overnight reference for positive cash; reference plus adjustable borrowing spread for negative cash |
-| Dividends | Evaluate causal continuous-yield pricing with separate realized dividend accounting first; compare it with discrete-dividend pricing. If needed payment dates cannot be verified, block affected replays unless the owner approves an approximation. Approve the convention before implementation. |
-| Market data | Use permitted local Yahoo Finance `Close` data as the price source candidate. Verify coverage and share basis; do not bundle or publish Yahoo data. |
+| Transaction costs | One fixed baseline proportional cost per dollar traded, shared by all strategies; read-only in replay |
+| Funding | Historical USD overnight reference for positive cash; reference plus one fixed baseline annual borrowing spread for negative cash; read-only in replay |
+| Dividends | Price using trailing paid distributions as a continuous yield; account separately for verified realized entitlements and payments. Block replays with unverified required payment dates. No discrete-dividend pricing comparison is required. |
+| Market data | Yahoo Finance `Close` is a split-only price source candidate. The owner confirmed permission for automated collection and publication of prices and corporate-action data for all seven tickers. Verify complete coverage, event basis and source-specific terms before publishing any snapshot. |
 | Shorting | Fractional long/short holdings allowed; no stock-borrow fees, collateral restrictions or margin calls |
 | Architecture | Next.js static export with TypeScript and React; browser replay and inference; offline Python preparation/training; no paid API or always-on backend |
 | Language | English only initially |
 | Interaction | Play, pause, scrub; individually selectable strategies; replay/settings export if straightforward |
-| Usage | Local-only app. No public deployment, accounts, live trading or brokerage integration. |
+| Usage | Public static app and historical replay when data, model, rights and validation gates are satisfied. No accounts, live trading or brokerage integration. |
 
 Choices marked **recommended** below are engineering/design proposals, not additional statements made by the owner. Domain bounds, numerical tolerances and performance targets must be recorded and validated, not represented as measurements already achieved.
 
@@ -86,14 +90,14 @@ The notebook uses 2,048 training, 512 validation and 256 simulated test paths; s
 
 The 2026-12-23 log records a full-budget reproduction of the existing exports. That verifies the configured notebook, not flexible contracts, dividends, borrowing spreads, numerical convergence, input provenance or browser inference. The notebook prints model fingerprints; do not assume deployable trained checkpoint files exist.
 
-Historical inputs verified against the original handoff and copied to `data/research-local/` for local research only. This directory is Git-ignored and must not be served by the app. Source paths below are relative to the sibling research repository:
+Historical inputs are copied to `data/research-local/` for local research only. This directory is Git-ignored and must not be served by the app. Source paths below are relative to the sibling research repository; the complete seven-asset audit is in [data and ledger verification](./docs/data-ledger-verification.md):
 
 | Input | Coverage | SHA-256 |
 |---|---|---|
 | SPY adjusted closes (`data/SPY.CSV`) | 1993-01-29 to 2026-09-30 | `6c9d6023ae0aa176a55527882fec5b52e5992f095afc4dd4c4a2e7ca0a6e6029` |
 | TSLA snapshot adjusted closes (`data/07_survivorship_bias/snapshot_prices/TSLA.CSV`) | 2010-06-29 to 2026-10-30 | `8cf57b3a545b7932ed917255478386a5ea3c530f0c9b5a3f2a3c6735a13ca38e` |
 
-The copies match the original hashes and contain 8,475 SPY rows and 4,111 TSLA rows. Both have only `date,adjusted_price`, strictly increasing dates and positive finite prices. These checks do not prove session coverage or adjustment semantics. SPY's provider and dividend treatment remain unverified. TSLA is a normalized constituent-snapshot series labeled Yahoo, with identity, currency and adjustment treatment not independently verified. Neither file is approved for the dividend-aware ledger or public redistribution.
+All seven copies match the inventory hashes, have strictly increasing unique dates and positive finite `adjusted_price` values. Their 4,089 common dates from 2010-06-29 through 2026-09-30 match Cboe's independently published positive-volume days for NASDAQ and NYSE Arca. This check does not establish historical close times, adjustment semantics or split-only prices; none is approved for the dividend-aware ledger or publication.
 
 The source replay and early-2020 cases have already been inspected. Describe historical app comparisons as exploratory even when their model artifacts predate the selected replay. Do not infer statistical superiority from a single replay.
 
@@ -115,30 +119,27 @@ Before implementing the dependent ledger/pricers/simulators or training producti
 4. How volatility time, calendar-time funding, trading holidays and dividend timing are reconciled.
 5. What happens when dividend payment dates or point-in-time schedules cannot be verified.
 
-Evaluate continuous-yield pricing first, and compare it with discrete-dividend pricing before recommending a convention. These are not equivalent:
-
-- **Continuous-yield pricing with realized discrete dividend accounting:** relatively simple, but the yield estimate must use only information available at the decision date; disclose model/ledger mismatch.
-- **Discrete-dividend pricing and training:** more faithful to a specified schedule, but requires a defensible forecast/announcement history and appropriate pricing/delta methods. Do not use future realized payouts as if known earlier.
+The owner selected continuous-yield pricing with realized discrete dividend accounting, without a discrete-pricing comparison. At each decision use distributions paid in the preceding 365 calendar days, excluding the decision date, divided by the current split-only close; hold this yield fixed to expiry for that valuation and when differentiating delta. Require verified lookback coverage. Zero is appropriate for a verified non-payer, not missing data. Disclose the model/ledger mismatch. Offline training may simulate dividend events and payment delays using only information available by the artifact cutoff; do not expose future simulated events to policies.
 
 Historical replay dividends may be credited when they actually occur, because outcomes are realized sequentially. A strategy must not know an unannounced future amount. The simulator and pricing model need their own causal dividend assumptions.
 
 A file containing retrospectively reported dividends does not establish when those dividends were announced. If a payment date needed for replay cannot be verified, block the affected replay by default. Crediting cash on the ex-date is an approximation that requires separate owner approval.
 
-Gate A is intentionally unresolved at the owner's request. Build generic UI scaffolding if useful, but do not invent missing research assumptions merely to complete the app.
+The owner approved the high-level conventions on 2026-12-26, but Gate A is not closed: source coverage and share units, rate availability and event timing, and independent accounting examples still require evidence. Build generic UI scaffolding if useful, but do not invent missing assumptions merely to complete the app. Implement and automatically validate the reference ledger after Gate A; complete Python/browser parity at Gate C.
 
 #### Data findings (2026-12-24)
 
 - **SPY distributions:** The [State Street historical distributions workbook](https://www.ssga.com/us/en/intermediary/resources/documents/etf-dividend-distributions) contains 137 SPY rows, all with an ex-date, payable date and dividend amount. The 31 ex-dates from January 2019 through the end of the SPY price snapshot have payment delays of up to 47 calendar days. For example, the September 18, 2026 entitlement has an October 30 payment date, after the price snapshot ends. The workbook does not establish when amounts became public; redistribution permission was not verified.
-- **Daily closes and splits:** [Yahoo Finance's SPY history](https://finance.yahoo.com/quote/SPY/history/) distinguishes split-only `Close` from dividend-adjusted `Adj Close`. Use `Close` for permitted local access; local use does not authorize automated collection. Verify full session coverage and reconcile the share basis against issuer or exchange corporate-action records. The adjusted-price research files first overlap on 2010-06-29; this is a candidate start, not a verified replay start. TSLA's event history and lack of cash dividends over the extended replay window still need independent verification.
+- **Daily closes and splits:** [Yahoo Finance's SPY history](https://finance.yahoo.com/quote/SPY/history/) distinguishes split-only `Close` from dividend-adjusted `Adj Close`. Verify full session coverage, collection and publishing permission, and reconcile the share basis against issuer or exchange corporate-action records. The adjusted-price research files first overlap on 2010-06-29; this is a candidate start, not a verified replay start. TSLA's event history and lack of cash dividends over the extended replay window still need independent verification.
 - **Funding:** The [New York Fed's EFFR CSV endpoint](https://markets.newyorkfed.org/api/rates/unsecured/effr/search.csv?startDate=2020-01-02&endDate=2020-01-08&type=rate) returned percentage quotes and effective dates, not publication timestamps. The [publication policy](https://www.newyorkfed.org/markets/reference-rates/additional-information-about-reference-rates#effr_obfr_details_on_publication_and_revisions) specifies next Fed business day around 9 a.m. Eastern, with possible same-day revisions. The EFFR methodology changed in March 2016; verify historical coverage and release timing before using the earlier regime. Use original releases if available; otherwise justify a conservative availability rule for revised values before using them. The [New York Fed terms](https://www.newyorkfed.org/privacy/termsofuse) allow sharing subject to conditions, including a reference-rate notice and disclaimer.
-- **Proposed convention, not approved:** For continuous-yield pricing, start by testing the last 365 calendar days of SPY cash distributions paid strictly before the decision date, divided by the current split-only close. This avoids needing announcement timestamps for the forecast. For the ledger, record the entitlement on the ex-date and move it to spendable cash on the verified payment date. Discrete-dividend pricing could model quarterly timing more closely but still needs a point-in-time announcement history or a separately validated forecast. Keep trading-session variance time separate from calendar-time funding. Close the gate only after verifying prices and events, deciding how to value unpaid entitlements at expiry and converting published rate quotes under an approved clock convention.
+- **Owner-approved conventions (2026-12-26):** Use the same verified split-adjusted basis for prices, strike, holdings and distributions. Record entitlement before the ex-date open and payment at the payment-date close before trading or settlement; for a non-session payment date, select and document a fixed local time before implementation. Value unpaid signed balances at face value at expiry, separate from cash. Use 252-session variance time and ACT/365F calendar carry/funding with the last available reference rate; the decision-time rate is the flat pricing forecast. Convert ACT/360 add-on quotes to a one-day-equivalent continuous ACT/365F rate as in Section 4.3. Historical rate availability and event timestamps remain to be verified. See [data and ledger verification](./docs/data-ledger-verification.md) for all assets and worked accounting checks.
 
 ### 3.2 Gate B: conditional policy feasibility
 
 Before promising the full control domain, run an offline feasibility spike for both option types and each target asset, 5-63-session maturities and 80%-120% strikes with the agreed ledger. Establish:
 
 - Exact policy inputs, supported parameter/state ranges and all output units.
-- How inception premium family, historical funding, borrowing spread, costs, rebalance interval, dividend assumptions and previous holdings enter training/inference.
+- How inception premium, historical reference funding, rebalance interval, dividend assumptions and previous holdings enter training/inference. Choose and record one baseline transaction-cost rate and borrowing spread before production training. Use those constants in the neural and optimized signature training ledgers and in every strategy's replay ledger, not as policy inputs. Ridge training remains frictionless.
 - Training/validation/test split, optimization stability, artifact size and inference speed.
 - Coverage at corners of the advertised domain and near expiry; evidence against extreme or unstable positions.
 
@@ -209,11 +210,19 @@ B(t)\exp\left(\int_t^{t+\Delta}[r^L(u)+b]\,du\right),&B(t)<0.
 \end{cases}
 $$
 
-Accrue separately across cash-flow events if the cash sign changes. Use actual elapsed calendar days and a declared day-count convention, recommended ACT/365F for the internal engine. Convert the source rate's quotation convention correctly; do not assume a percent-quoted money-market rate is already a continuous decimal rate.
+Accrue separately across cash-flow events if the cash sign changes. Use actual elapsed calendar time and ACT/365F for the internal engine. Convert the source rate's quotation convention correctly; do not assume a percent-quoted money-market rate is already a continuous decimal rate.
+
+For an available ACT/360 add-on quote $q$ expressed in percent, use the owner-approved one-day-equivalent continuous annual rate
+
+$$
+r^L=365\log\!\left(1+\frac{q}{100\cdot360}\right).
+$$
+
+Accrue this rate continuously until the next available quote, splitting at cash-flow events as required; add the annual continuous borrowing spread for negative cash. This matches the source's one-day simple return and is invariant to subdividing an interval with unchanged cash sign and rate. It does not exactly reproduce a single simple-interest quote over a multi-day term; disclose that modeling choice. Source publication and revision times must still be established before replay.
 
 Recommended source candidate: the publicly accessible historical effective federal funds reference via FRED/Federal Reserve. Verify actual units, publication lag, coverage and redistribution before use. This is a modeled funding proxy, not an executable deposit or borrowing offer. Under the recommended last-available convention, the accrual rate changes as a new reference becomes available; do not retrospectively replace an earlier accrual with a rate published later. A decision-time price forecasts future rates using available information only. Use this same declared availability convention in replay, training and reference fixtures.
 
-Borrowing spread applies to negative cash, not to short-stock notional. Positive cash, including short-sale proceeds, earns the reference rate in this idealized account. Stock-borrow fees, segregated collateral, margin requirements and margin calls are explicitly excluded. Negative cash and extreme holdings must remain visible; do not hide financing behind a normalized portfolio line.
+The baseline transaction-cost rate $c$ and borrowing spread $b$ are fixed project assumptions, not user controls. Use a provisional 5 bp one-way cost and 100 bp annual spread for the feasibility study; freeze release values before production training. The historical reference rate still varies over time. The spread applies to negative cash, not to short-stock notional. Positive cash, including short-sale proceeds, earns the reference rate in this idealized account. Stock-borrow fees, segregated collateral, margin requirements and margin calls are explicitly excluded. Negative cash and extreme holdings must remain visible; do not hide financing behind a normalized portfolio line.
 
 ### 4.4 Dividends and splits
 
@@ -229,7 +238,7 @@ A\leftarrow A-h_{\mathrm{entitled}}D
 \quad\text{on payment date}.
 $$
 
-Do not earn cash-account interest on an unpaid receivable unless that convention is explicitly modeled. Portfolio value before option settlement is $V_n=B_n+h_nS_n+A_n$. If $A_N\neq0$ at expiry, specify its valuation and financing/settlement treatment; do not silently treat future cash as already paid. This is part of Gate A.
+Do not earn cash-account interest on an unpaid receivable. Portfolio value before option settlement is $V_n=B_n+h_nS_n+A_n$. At expiry value $A_N$ at signed face value, separately from post-settlement cash; do not treat it as already paid or force a sale. Display both amounts and any later payment separately.
 
 Do not combine dividend-adjusted total-return prices with separate dividend credits. That double-counts distributions. Do not interpret a split as an investment return. Either implement actual split events and corresponding changes to stock/option units, or use a demonstrably consistent split-only price/dividend basis. A normalization using a future split factor must be only a change of units, never a forward signal; prove scale invariance with fixtures containing TSLA splits.
 
@@ -261,20 +270,20 @@ across independent test paths, together with mean error, median absolute error, 
 
 ## 5. Required strategies
 
-Every enabled strategy receives the same contract, premium, observable path, trading opportunities, cash/dividend ledger and transaction-cost rate. Hold strategy-specific state separately. Visibility toggles must not change another strategy's result.
+Every enabled strategy receives the same contract, premium, observable path, trading opportunities and ledger, including the same baseline transaction-cost rate and borrowing spread. Hold strategy-specific state separately. Visibility toggles must not change another strategy's result.
 
 | Method | Rule and required explanation |
 |---|---|
 | No hedge | $h=0$ throughout; premium earns the same lending reference; option payoff remains owed |
 | Fixed stock holding | A constant user-set holding after entry, with documented split handling; recommended initial holding +0.5 for calls and -0.5 for puts |
-| Black-Scholes delta | Recompute price delta from current spot, fixed strike, remaining time, editable BS volatility and approved rate/dividend assumptions |
+| Black-Scholes delta | Recompute price delta from current spot, fixed strike, remaining time, read-only BS volatility and approved rate/dividend assumptions |
 | BS delta with no-trade band | On eligible dates, trade to BS delta only if $\lvert\Delta^{BS}-h^-\rvert>\varepsilon$; otherwise retain holdings; equality means no trade |
 | Heston price delta | Partial derivative of the reference Heston model value with respect to spot holding the variance input and other state fixed |
-| Conditional neural hedge | Offline-trained state policy conditional on the supported contract, premium and financial controls; evaluated sequentially with its own cash/holding state |
+| Conditional neural hedge | Offline-trained state policy conditional on the supported contract, starting premium and rebalance schedule; evaluated sequentially with its own cash/holding state |
 | Conditional signature hedge | Signature-feature policy numerically optimized under the agreed funding/cost ledger; includes the necessary contract and account-state information |
 | Frictionless ridge signature benchmark | Separately trained in a declared linear, frictionless funding setting, then replayed through the common realistic ledger; not called funding- or cost-optimal |
 
-Recommended controls: a common eligible rebalance interval, the fixed-stock value and the no-trade band. The no-hedge rule remains zero; the fixed-stock rule does not repeatedly trade without an economic reason. Splits may require a unit adjustment, not discretionary turnover.
+The user selects a common eligible rebalance interval, a fixed-stock value for the fixed strategy and a no-trade band for banded BS only. The no-hedge rule remains zero; the fixed-stock rule does not repeatedly trade without an economic reason. Splits may require a unit adjustment, not discretionary turnover.
 
 Neither the neural nor signature holdings are constrained to $[0,1]$ merely because a call delta often lies there. Short puts require negative stock hedges. If output constraints are needed, apply them explicitly in training and evaluation, document them and seek approval where they change the comparison. Never silently clip unstable models into apparently safe curves.
 
@@ -313,9 +322,9 @@ d_2=d_1-\sqrt w,\qquad
 C=Se^{-Q}\Phi(d_1)-Ke^{-R}\Phi(d_2).
 $$
 
-For a business-time constant volatility, $w=\sigma^2N_{\mathrm{remaining}}/252$ is one possible explicit clock convention. Funding still uses actual calendar time. Establish the same convention in pricing, training and Heston simulation at Gate A. A discrete-dividend model requires an appropriate alternative, not substituting a dividend dollar amount for $q$.
+For business-time constant volatility, use $w=\sigma^2N_{\mathrm{remaining}}/252$. Funding still uses actual calendar time. Derive and validate the corresponding clock convention in pricing, training and Heston simulation before implementation.
 
-The BS volatility slider is a model assumption, not observed implied volatility. Recommended behavior: it is constant for the selected contract as a pricing/BS-hedge input. Changing it affects the common premium when BS pricing is selected and the BS rules in either pricing mode. It need not affect other hedges unless it changes their shared premium or declared policy inputs. Make this dependency clear.
+BS volatility is a read-only model assumption, not observed implied volatility. Set it at inception using a documented convention that does not use future observations, and keep it constant for the contract. It drives the BS hedge rules in either pricing mode and the common premium when BS pricing is selected.
 
 ### 5.2 Heston foundations and calibration
 
@@ -329,18 +338,18 @@ $$
 
 Under the pricing measure replace the stock drift by the chosen reference-rate/dividend convention and specify the variance parameters under $\mathbb Q$. Physical return history does **not** identify option-implied variance risk premia.
 
-Recommended continuation of the pilot: use each asset's fitted physical variance parameters as its pricing variance parameters, explicitly labeled a modeling assumption. This changes the old Tesla replay, whose pricing parameters remained SPY-based. Do not promise parity with old Tesla results after making this change. Use asset-specific calibration with a recorded cutoff strictly before inception; this is not calibration to option quotes.
+Use each asset's fitted physical variance parameters as its pricing variance parameters, explicitly labeled a modeling assumption. This changes the old Tesla replay, whose pricing parameters remained SPY-based. Do not promise parity with old Tesla results after making this change. Use asset-specific calibration with a recorded cutoff strictly before inception; this is not calibration to option quotes.
 
 The existing calibration fixes $\kappa=2$ per year and fits $\mu,\theta,\xi,\rho$ to four daily-return moments with multiple starts. Reuse as an investigated starting point, not as proof of identification. Record seed, starts, parameter bounds, objective weighting, fit residuals and stability checks. Investigate estimates at bounds or material seed sensitivity before freezing artifacts.
 
 The causal variance estimator starts from the notebook's 21-return convention:
 
 $$
-R_t=\log(S_t/S_{t-1}),\quad
+R_t=\log\bigl[(S_t+D_t^{\mathrm{ex}})/S_{t-1}\bigr],\quad
 \widehat v_t=\frac{252}{20}\sum_{j=0}^{20}(R_{t-j}-\overline R_t)^2.
 $$
 
-Gate A must decide whether these estimator returns are ex-dividend price returns or a consistent dividend-inclusive wealth return. Ex-dividend drops can affect volatility estimates. Use the same definition in physical calibration, simulated warm-up and replay; explicitly document any difference from the original adjusted-close estimates. The estimator is available only after observing the decision close and never uses $R_{t+1}$.
+Here $D_t^{\mathrm{ex}}$ is the sum of verified distributions per share going ex-date on session $t$, expressed on the same split-adjusted basis as prices; it is zero only where the event history is verified. Use this dividend-inclusive return in physical calibration, simulated warm-up and replay. Including the entitlement in the estimator does not make it spendable cash. Set BS volatility to $\sqrt{\widehat v_0}$ at inception; update Heston's variance estimate at each observed close. The estimator never uses $R_{t+1}$. This differs from the original adjusted-close estimate.
 
 The Heston premium is a reference risk-neutral expectation,
 
@@ -378,7 +387,7 @@ For every selected replay:
 3. Give that exact premium to all eight strategies.
 4. Use the same rate/dividend forecasting convention across reference prices; borrowing spread affects the account, not a hidden strategy-specific entry premium.
 
-Reference pricing uses a declared base-rate convention, recommended the available inception reference held flat for future discount/carry calculations, rather than future realized historical rates. Re-estimated decision-time prices similarly use information available at that decision. Gate A must finalize this with dividend and clock choices.
+Reference pricing uses the available inception reference held flat for future discount/carry calculations, rather than future realized historical rates. Re-estimated decision-time prices similarly use information available at that decision. Gate A must verify rate availability and quote conversion.
 
 Because lending/borrowing are asymmetric and trading costs exist, BS/Heston prices are **reference model premiums**, not guaranteed replication costs or unique arbitrage-free prices in the displayed account. A common premium ensures equal initial funding, not that pricing uncertainty is irrelevant. Premium changes can alter MSE-optimal learned policies and strategy rankings.
 
@@ -391,13 +400,13 @@ h_n=f_\vartheta(x_n),\qquad
 \min_\vartheta\frac1M\sum_i\left(\frac{V_N^{(i)}-H^{(i)}}{S_0^{(i)}}\right)^2.
 $$
 
-The ledger calculating $V_N$ includes the agreed dividends, rates, borrowing spread, trades and costs. Optimizing a frictionless gains formula and subtracting costs afterward is not cost-aware training.
+The ledger calculating $V_N$ includes the agreed dividends, rates, trades and fixed baseline transaction-cost rate and borrowing spread. Optimizing a frictionless gains formula and subtracting costs afterward is not cost-aware training.
 
 Required information to consider in the feature contract:
 
 - Current $S_n/S_0$, $K/S_0$, option type, remaining sessions and elapsed contract time.
 - Causal variance state, observable dividend-model state and current available reference rate.
-- Cost rate, borrowing spread and eligible rebalance schedule.
+- Eligible rebalance schedule.
 - Previous **own-strategy** holdings, normalized cash and any receivable/payable state relevant to financing.
 - Inception premium or another sufficient representation of initial capital, and premium-family/BS-volatility inputs if they convey needed information.
 
@@ -420,7 +429,7 @@ The notebook uses time, normalized spot and scaled variance as channels; depth 2
 
 **Numerically optimized conditional signature policy:** derive holdings from causal signature features plus explicit contract/account context. Recommended starting form is an interpretable linear-in-parameters rule on a declared augmented feature map, optimized through the sequential realistic ledger. Contract interactions must be represented, not merely named. Funding sign switches and absolute transaction costs make the terminal objective nonlinear/piecewise smooth in the coefficients even if the policy is linear in its features. Record the optimizer, penalty and selection process. If a more nonlinear policy is necessary, explain the departure rather than still calling it ridge regression.
 
-**Frictionless ridge benchmark:** retain a separately labeled linear baseline in a market with one symmetric cash numeraire, no costs, and the declared dividend process. With numeraire $D_t=\exp(\int_0^t r(u)du)$, use discounted **cum-dividend trading gains**, not just discounted ex-dividend price changes. Let $\Delta G_{n+1}$ denote the gain of one held share, including dividends/receivables under the approved timing convention, expressed in numeraire units. Then
+**Frictionless ridge benchmark:** retain a separately labeled linear baseline in a market with one symmetric cash numeraire, no costs, and the declared dividend process. Its features cannot depend on fitted holdings or the fitted cash path, preserving a linear regression. With numeraire $D_t=\exp(\int_0^t r(u)du)$, use discounted **cum-dividend trading gains**, not just discounted ex-dividend price changes. Let $\Delta G_{n+1}$ denote the gain of one held share, including dividends/receivables under the approved timing convention, expressed in numeraire units. Then
 
 $$
 A_i=\frac1{S_0^{(i)}}\sum_n\phi_n^{(i)}\Delta G_{n+1}^{(i)},\quad
@@ -428,7 +437,7 @@ y_i=\frac{H_i/D_T-p_i}{S_0^{(i)}},\quad
 \widehat a=\arg\min_a\left[\frac1M\|Aa-y\|^2+\lambda\|La\|^2\right].
 $$
 
-Here $L$ leaves the constant holding unpenalized. This displayed objective fits **discounted** normalized error. If the benchmark is intended to minimize the same undiscounted terminal-normalized MSE as the other learned policies, multiply each regression row and target by its $D_T$ before fitting: $A_i^*=D_T^{(i)}A_i$, $y_i^*=D_T^{(i)}y_i$. With varying rates or maturities these weights need not be constant. Record which objective is used; recommended default is the terminal-MSE-weighted version. Use stable augmented least squares/SVD, not an explicit matrix inverse. If modeling delayed dividend settlement, derive $\Delta G$ to handle an entitlement that may outlive the holding or contract correctly; do not pretend a receivable is an immediately paid dividend. A simpler training convention is possible only if the mismatch is explicitly declared.
+Here $L$ leaves the constant holding unpenalized. This displayed objective fits **discounted** normalized error. To minimize the same undiscounted terminal-normalized MSE as the other learned policies, multiply each regression row and target by its $D_T$ before fitting: $A_i^*=D_T^{(i)}A_i$, $y_i^*=D_T^{(i)}y_i$. With varying rates or maturities these weights need not be constant. Use stable augmented least squares/SVD, not an explicit matrix inverse. If modeling delayed dividend settlement, derive $\Delta G$ to handle an entitlement that may outlive the holding or contract correctly; do not pretend a receivable is an immediately paid dividend. A simpler training convention is possible only if the mismatch is explicitly declared.
 
 Condition ridge features on contract descriptors and any relevant reference-state variables, while preserving linearity in fitted coefficients. Select depth/penalty on simulated validation data, not historical app outcomes. Replay this frozen benchmark under the same realistic ledger as the other strategies, explicitly stating that its training objective excludes the funding spread and trading costs.
 
@@ -438,17 +447,19 @@ Condition ridge features on contract descriptors and any relevant reference-stat
 
 - Fit each asset from its first verified observation through a recorded cutoff strictly before the selected replay starts. Use only information available by that cutoff for calibration, empirical initialization pools, standardization, training design and model selection. Disclose source revisions and adjustments.
 - Train offline and freeze each artifact at its cutoff. A replay may use an eligible artifact and causal inputs observed during the contract, but that contract's outcomes may not fit or tune the artifact. Do not run training in response to changing the start date.
+- Select the newest fully validated artifact set for the asset with a cutoff strictly before inception; never substitute a future artifact. If the selected common premium cannot be computed, explain why rather than switching pricing families.
 - Generate independent simulated training, validation and test paths with recorded seeds. Sharing test futures with premium or delta simulations is prohibited.
 - Give learned methods matched physical paths, contract draws, initial capitals, available information and ledger assumptions wherever comparing their performance. Different feature maps/penalties remain differences and must be disclosed.
 - Include sufficient pre-contract simulated history to initialize the same causal estimator used in history. Do not give latent variance to a method replayed with estimated variance.
-- Train across both premium families and every advertised trading/funding control, or explicitly prove why an omitted control need not condition that policy.
-- Future simulated rates/dividends may affect simulated outcomes, but policies see only their then-available state. A flat-rate or continuous-yield simulator is an assumption and may differ from historical replay.
+- Train and validate the learned hedges across both premium families, supported strike and maturity ranges, and every offered rebalance schedule. The no-trade band and fixed holding affect only their respective benchmarks and are not learned-policy inputs.
+- Train and validate the neural and optimized signature policies at the fixed cost and spread used for replay. A change to either baseline requires retraining and validation of those policies before release, not merely changing the replay ledger.
+- Synthetic dividend events and payment delays are generated from information available by the artifact cutoff. Future simulated rates/dividends may affect simulated outcomes, but policies see only their then-available state. A flat-rate or continuous-yield simulator is an assumption and may differ from historical replay.
 
 Known historical outcomes may expose a coverage failure, but repeated adaptation to them makes development exploratory. Record every such adaptation and do not relabel the same history as independent validation. Do not choose a universe or erase a supported control because a strategy looks worse on it.
 
 ### 6.2 Parameter-domain proposal
 
-Only strike and maturity bounds below are owner-fixed. Other entries are recommended initial bounds requiring feasibility/domain validation before release:
+The owner selected these control ranges as feasibility targets; all require validation before release:
 
 | Input | Owner-fixed or proposed supported range |
 |---|---|
@@ -456,16 +467,20 @@ Only strike and maturity bounds below are owner-fixed. Other entries are recomme
 | Strike / initial spot | 0.80-1.20; recommended UI step 0.01 |
 | Maturity | 5-63 sessions, integer |
 | Replay dates | From the first verified common session, subject to complete expiry and valid ledger inputs; strategy availability also depends on warm-up and model cutoff |
-| BS volatility | Proposed 5%-150% annualized; percentage display, decimal engine input |
-| Proportional cost | Proposed 0-30 bp per dollar traded, one-way |
-| Borrowing spread | Proposed 0-1,000 bp annually above the reference; not stock borrow |
-| Eligible rebalancing | Proposed every 1, 2 or 5 sessions, always entry and expiry liquidation |
-| No-trade band | Proposed 0-0.30 shares, step 0.01, affecting banded BS only |
-| Fixed holding | Proposed -1 to +1 shares, step 0.05; strategy-specific, not a global cap |
+| Premium model | Black-Scholes or Heston; one premium shared by all strategies |
+| Eligible rebalancing | Every 1, 2 or 5 sessions, always entry and expiry liquidation |
+| No-trade band | 0-0.30 shares, step 0.01, affecting banded BS only |
+| Fixed holding | -1 to +1 shares, step 0.05; strategy-specific, not a global cap |
+
+| Read-only assumption or state | Convention |
+|---|---|
+| BS volatility | Annualized square root of the 21-return dividend-inclusive variance estimate at inception |
+| Proportional cost | Provisional study value: 5 bp per dollar traded, one-way; release value to be frozen |
+| Borrowing spread | Provisional study value: 100 bp annually above the reference for negative cash; release value to be frozen |
 | Reference rate | Historical, read-only; define/validate rate domain in each artifact |
 | Variance/dividend/account states | Derived causally; explicitly bound/validate per artifact, not guessed from the old SPY training range |
 
-The global user-control domain and each model's supported state domain are different. An accepted strike/tenor does not guarantee that an extreme intermediate historical state is in distribution. Check each inference step. Never clamp inputs to training bounds silently.
+The global user-control domain and each model's supported state domain are different. An accepted strike/tenor does not guarantee that an extreme intermediate historical state is in distribution. Check each inference step. Never clamp inputs to training bounds silently. If a strategy goes out of domain, retain its valid prefix, stop its curve, and show the failing date and input with no terminal result; other valid strategies continue.
 
 A release artifact should support the declared first-release asset/date/control domain. Until it does, show a specific unavailable/unsupported reason for the affected method and leave other valid comparisons intact. If the agreed full scope remains infeasible, seek a scope change rather than calling the release complete.
 
@@ -476,7 +491,7 @@ Changing rebalance frequency changes learned account paths and policy opportunit
 Each exported policy needs a versioned machine-readable manifest containing:
 
 - Method ID/version, asset/calibration identity, option types, training cutoff and data hashes.
-- Ledger, clock, pricing and dividend-convention versions.
+- Ledger, clock, pricing and dividend-convention versions; exact cost and borrowing spread, distinguishing training from replay for ridge.
 - Ordered feature names, formulas, units, shapes and standardization parameters.
 - Contract/control/state bounds and explicit out-of-domain behavior.
 - Network architecture/activation/weights or signature channel ordering/depth/feature interactions/coefficients.
@@ -499,9 +514,9 @@ Controls, ~260 px       | Price and strike          | aligned y-axis
                        |---------------------------| plot margins
 Asset, call/put, date   | Holdings by strategy      |
 Strike, tenor          |---------------------------|
-Premium family, BS vol | Hedge portfolio value     |
+Premium family         | Hedge portfolio value     |
                        |---------------------------|
-Trading + funding      | Play / pause / shared timeline / date
+Rebalance interval     | Play / pause / shared timeline / date
 Strategy toggles       | Compact terminal outcomes (8 strategies)
 ------------------------------------------------------------------
 Compact model/data status; expandable details through popovers
@@ -513,7 +528,17 @@ Use a viewport-height grid/flex layout with shrinkable chart rows and explicit m
 
 At smaller widths/heights, stack controls and charts and permit normal page scrolling. At increased text size/browser zoom, prioritize access over the desktop no-scroll rule. `/docs` always permits normal scrolling.
 
-Keep the restrained blue/teal/plum financial-laboratory visual direction of the prototype, but use a distinct accessible color for each selected strategy. Differentiate lines with labels/dash patterns as well as color. Eight curves can overlap: strategy visibility controls and hover/focus highlighting are essential. Recommended default visibility: BS delta, Heston delta, neural and optimized signature; all eight remain individually selectable and present in the compact result table. This default is a design recommendation, not a restricted method set.
+### 7.1.1 Visual direction
+
+Use the [NW dashboard](https://nw.giacomomaggiore.com/) as a reference for compact controls and tables, and the [personal site](https://giacomomaggiore.com/) for restrained typography. These are visual references, not runtime dependencies. The replay has its own layout and does not copy either site's content.
+
+- Use a light theme only: white backgrounds, dark text and neutral gray borders, axes and gridlines. Keep interface chrome neutral rather than using decorative gradients or prominent shadows.
+- Use a system sans-serif font, compact readable labels and tabular numbers. Use thin borders, mostly square corners and black selected states for controls.
+- Keep the three chart backgrounds white with subtle gray grids. Use the owner's palette for strategy lines and accents: light blue `#B6CBCE`, Pacific blue `#6C969D`, dusty grape `#645E9D`, and cotton candy `#F49097`, alongside white, black and grayscale.
+- Eight strategies share this palette. Distinguish their lines with labels and dash patterns as well as color; do not rely on color alone. Some palette colors may have insufficient contrast on white, so validate their actual use and use sufficiently contrasting grayscale lines or other accessible treatments where needed.
+- Choose spacing and strategy-to-style assignments during implementation, then validate contrast, chart legibility and the specified desktop and smaller-screen layouts.
+
+Eight curves can overlap: strategy visibility controls and hover/focus highlighting are essential. Recommended default visibility: BS delta, Heston delta, neural and optimized signature; all eight remain individually selectable and present in the compact result table. This default is a design recommendation, not a restricted method set.
 
 ### 7.2 Persistent information versus contextual information
 
@@ -527,7 +552,7 @@ Keep visible:
 
 Move formulas, parameter explanations, units, full funding breakdown, calibration values, provenance and limitations into contextual popovers and `/docs`. The owner requested hover-based help; implement it on **hover and keyboard focus**, with click/tap toggling and Escape dismissal. Do not put necessary controls behind hover-only targets or rely on the HTML `title` attribute for essential disclosure.
 
-Advanced trading/funding controls can use a compact accessible popover/tab panel within the same workspace. Model assumptions must remain discoverable, with read-only Heston values and estimator definition accessible near the pricing controls. No experiment-bench tab or placeholder.
+The no-trade band and fixed holding can use a compact accessible popover within the same workspace. Show the baseline cost and borrowing spread as read-only assumptions. Keep read-only BS volatility, Heston parameters and the Heston variance estimator definition accessible near the pricing controls. No experiment-bench tab or placeholder.
 
 ### 7.3 Chart semantics
 
@@ -591,7 +616,7 @@ Do not use the generic label `adjusted_price` for a level whose adjustment seman
 
 Validate positivity/finiteness where applicable, strictly increasing unique session dates, duplicate/event consistency, corporate-action continuity and rate units. Negative reference rates are not inherently invalid. Reject missing values explicitly; distinguish legitimate market closures from a missing provider observation. Do not forward-fill stock prices to make an option maturity possible.
 
-Free sources are candidates, not guaranteed complete or publication-cleared feeds. Verify current availability, source terms and whether derived-data redistribution is permitted before a public release. If rights remain unresolved, keep the dataset local and document the blocker. Do not upload private research data to external services for convenience.
+Free sources are candidates, not guaranteed complete or publication-cleared feeds. The owner confirmed permission for automated Yahoo price/corporate-action collection and publication for all seven tickers; document the scope for other sources and derived assets before release. If scope remains unresolved, keep the affected dataset local and document the blocker. Do not upload private research data to external services for convenience.
 
 ## 10. Recommended implementation architecture
 
@@ -599,7 +624,7 @@ Free sources are candidates, not guaranteed complete or publication-cleared feed
 
 | Approach | Benefits | Trade-offs / decision |
 |---|---|---|
-| Precompute every replay | Simple browser | Arbitrary dates, strikes, tenors and funding controls create a combinatorial grid; not sufficient alone |
+| Precompute every replay | Simple browser | Arbitrary dates, strikes, tenors and rebalance schedules create a combinatorial grid; not sufficient alone |
 | Browser replay plus offline trained models/pricing artifacts | Fast interaction, static hosting, reproducible snapshots, no always-on backend | Requires parity tests, supported-domain manifests and worker/caching design; **recommended** |
 | Online Python server/training | Maximum runtime flexibility | Waiting time, operations and deployment cost; conflicts with the selected offline-training/static-first direction |
 
@@ -670,7 +695,7 @@ The new agent must supply focused automated tests for:
 7. Causality: perturbing all later prices/dividends/rates must not change earlier holdings, estimator values or eligible information.
 8. No-trade-band equality, entry semantics, rebalance schedule, zero-cost/zero-spread reductions and final liquidation.
 9. Python/TypeScript ledger, feature and inference parity, including signature prefix updates and neural feature ordering.
-10. Conditional-model corners: calls/puts, 5/63 sessions, 80%/120% strikes, both premium families, every supported asset and every advertised cost/funding/frequency regime.
+10. Conditional-model corners: calls/puts, 5/63 sessions, 80%/120% strikes, both premium families, every supported asset and rebalance schedule, under the fixed baseline cost and spread. Check that neural and optimized signature artifacts match the replay's friction assumptions; ridge training stays frictionless.
 
 For rate/dividend parity tests, ensure the claimed analytical identity actually applies: an approximation based on continuous yield need not equal a discrete-dividend formula. Do not weaken a failing test to validate the wrong model.
 
@@ -701,17 +726,17 @@ A handoff is complete only when the app can run from this app root without the o
 
 ## 12. Implementation order for the new agent
 
-1. Read the source inventory and reconcile this specification with the notebook. Use this folder as the app root; the owner will initialize Git. Do not modify or publish the sibling website or commit or push in the sibling research repository.
-2. Resolve Gate A with the owner. Verify free data/provenance/rights and finalize dividend/share-unit/clock/rate conventions before coding their financial consequences.
+1. Read the source inventory and reconcile this specification with the notebook. Use this folder as the app root. Do not modify or publish the sibling website or commit or push in the sibling research repository.
+2. Complete Gate A verification for all seven assets, including data/provenance/rights, clocks, rate conversion and independent accounting examples, before coding dependent financial consequences.
 3. Define the typed data/settings/result contracts and implement a small independent Python reference ledger and fixtures.
 4. Implement and verify no hedge, fixed stock, BS delta, banded delta, common premiums and Heston price delta under the agreed conventions.
 5. Complete Gate B: train/validate/export conditional neural, optimized signature and frictionless ridge models for the advertised domain. Produce manifests and parity fixtures.
 6. Implement the browser engine/worker and satisfy Gate C before connecting attractive charts to unverified outputs.
 7. Build the one-screen replay and `/docs`; add export if straightforward, without expanding into the rejected experiment bench.
 8. Run numerical, chronological, browser/layout and accessibility tests; document measured results and limitations.
-9. Verify the local build and replay. Do not deploy, redistribute the datasets, make superiority claims or silently reduce scope.
+9. Verify the build and replay. Publish only when data permissions and release evidence are established; do not make superiority claims or silently reduce scope.
 
-The first research decision for the next agent is **the dividend/corporate-action/clock convention**, not chart-library selection. The largest technical risk is **validated conditional policies plus consistent realistic accounting across the full UI domain**, not drawing the three charts.
+The first priority is **verifying the agreed dividend/corporate-action/clock convention and all seven data histories**, not chart-library selection. The largest technical risk is **validated conditional policies plus consistent realistic accounting across the full UI domain**, not drawing the three charts.
 
 ## 13. Final handoff checklist
 
@@ -720,11 +745,12 @@ The first research decision for the next agent is **the dividend/corporate-actio
 - [ ] Data sources, rate availability and redistribution permissions verified.
 - [ ] All eight real methods implemented for supported calls/puts, strikes and maturities; no fabricated or mislabeled curves.
 - [ ] Every strategy starts with the same selected model premium and uses the same account rules.
+- [ ] Baseline transaction cost and borrowing spread are selected, recorded and shown as read-only; neural and optimized signature training use that same baseline.
 - [ ] Offline learned models retrained for the new problem; manifests/domain checks and browser parity supplied.
 - [ ] Funding, dividend entitlements, costs and expiry settlement reconcile independently.
 - [ ] Three vertically stacked, aligned charts fit the declared desktop viewport.
 - [ ] Contextual help is accessible; `/docs` contains the actual implemented theory and caveats.
 - [ ] No experiment bench, accounts, live trading or always-on backend.
 - [ ] Standalone reproduction/build/test instructions and validated artifacts live in the new repo.
-- [ ] Remaining limitations reported honestly; no publication or deployment.
+- [ ] Remaining limitations reported honestly; publication uses only verified, permitted assets.
 # hedging-engine

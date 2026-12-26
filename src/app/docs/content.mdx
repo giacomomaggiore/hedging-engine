@@ -1,13 +1,10 @@
 # Pricing and hedging
 
-This guide explains reference prices and stock hedges for the seller of one synthetic European option. A pricing model sets the shared starting premium, a hedging strategy chooses stock holdings over the contract. 
 ## <b>Pricing models</b>
-
-The selected pricing model supplies one reference premium to every strategy. The price is a model estimate, not a quoted option price or a guaranteed replication cost.
 
 ### <b>Black–Scholes</b>
 
-Black–Scholes treats volatility as constant and models the stock price as a continuous random process. The classic [1973 paper by Black and Scholes](https://doi.org/10.1086/260062) derives a European option price under idealized assumptions. For a call and a put, the values are
+Black–Scholes treats volatility as constant and models the stock price as a continuous random process. The classic [1973 paper by Black and Scholes](https://doi.org/10.1086/260062) derives a European option price under idealized assumptions. For a call and a put, the corresponding values are:
 
 $$
 C = S e^{-Q}\Phi(d_1)-K e^{-R}\Phi(d_2),\qquad
@@ -19,9 +16,13 @@ d_1 = \frac{\log(S/K)+R-Q+w/2}{\sqrt{w}},\qquad
 d_2 = d_1-\sqrt{w}.
 $$
 
-Here $S$ is the current stock price, $K$ is the strike, $R$ is interest accumulated to expiry, and $Q$ is the modelled continuous dividend yield accumulated to expiry. The total variance $w$ is the volatility squared times the model's time to expiry. The function $\Phi$ is the standard normal cumulative distribution.
+Here, $S$ is the current stock price, $K$ is the strike, $R$ is interest accumulated to expiry, and $Q$ is the modelled continuous dividend yield accumulated to expiry.
 
-The model delta estimates how much the option value changes for a small move in $S$. A short-option seller hedges with the option's price delta: a call usually has positive delta, while a put has negative delta. The chosen volatility is a model input; it is not historical realized volatility or an observed market quote. At expiry, use the option payoff rather than dividing by the remaining time in the pricing formula.
+Total variance $w$ is the volatility squared times the model's time to expiry. The function $\Phi$ is the standard normal cumulative distribution function.
+
+For the planned replay, volatility is estimated from 21 dividend-inclusive returns available at inception. It stays fixed for that contract and is not a user control. The planned pricing yield uses distributions paid during the preceding 365 calendar days, excluding the decision date, divided by the current share price. This forecast is held fixed when calculating delta and is not a prediction of the exact future payments.
+
+The model delta estimates how much the option value changes for a small move in $S$. A short-option seller hedges with the option's price delta: a call usually has positive delta, while a put has negative delta.
 
 ### <b>Heston</b>
 
@@ -33,7 +34,9 @@ dv_t = \kappa(\theta-v_t)\,dt + \xi\sqrt{v_t}\,dW_t^v,
 d\langle W^S,W^v\rangle_t=\rho\,dt.
 $$
 
-The parameter $\kappa$ controls the speed of mean reversion, $\theta$ is the long-run variance, $\xi$ controls how much variance itself fluctuates, and $\rho$ is the correlation between the stock and variance shocks. Under the pricing measure $\mathbb{Q}$, the option value is an expected discounted payoff:
+The parameter $\kappa$ controls the speed of mean reversion, $\theta$ is the long-run variance, $\xi$ controls how much variance itself fluctuates, and $\rho$ is the correlation between the stock and variance shocks.
+
+Under the pricing measure $\mathbb{Q}$, the option value is an expected discounted payoff:
 
 $$
 \Pi_t=\mathbb{E}^{\mathbb{Q}}\!\left[
@@ -41,27 +44,43 @@ e^{-R_{t,T}}H(S_T)\mid S_t,v_t
 \right].
 $$
 
-In a historical replay, $v_t$ must be estimated only from data observed by time $t$. The estimate is not latent variance or option-implied volatility. Heston price delta measures the price's sensitivity to spot while holding the variance input fixed. Because variance and stock shocks can be correlated, this delta is not generally the minimum-variance hedge.
+In a historical replay, $v_t$ must be estimated only from data observed by time $t$. Heston price delta measures the price's sensitivity to spot while holding the variance input fixed. Because variance and stock shocks can be correlated, the delta is not generally the minimum-variance hedge.
+
+---
 
 ## <b>Hedging strategies</b>
 
-All strategies start with the same option premium and use the same stock-and-cash account. A stock trade costs cash; cash earns or pays funding according to the account rules; and a stock position earns or owes dividends. A dividend belongs to the shares held on its ex-date, but becomes spendable cash on its payment date. At expiry, the seller liquidates the stock and pays the option payoff. The resulting signed difference is the terminal hedging error.
+In the planned replay, the user chooses Black–Scholes or Heston to set one starting premium for all strategies. The user also chooses the strike, maturity and rebalancing frequency. The no-trade band changes only the banded Black–Scholes rule; the fixed stock holding changes only the fixed benchmark.
+
+Every strategy uses the same account rules. Stock trades incur a fixed proportional transaction-cost rate. Positive cash earns the historical overnight reference rate; negative cash pays that rate plus a fixed borrowing spread. The cost rate and spread are shared assumptions, not user controls. A stock position earns or owes dividends. A dividend belongs to the shares held on its ex-date, but becomes spendable cash on its payment date.
+
+At expiry, the seller liquidates the stock and pays the option payoff. Terminal hedging error includes the signed face value of any unpaid dividend receivable or payable. It can therefore differ from the cash balance after settlement: an unpaid dividend is not yet spendable cash.
+
+---
 
 ### <b>No hedge</b>
 
-Hold no stock throughout the contract:
+Hold no stock during the entire contract:
 
-$$h_n=0.$$
+$$
+h_n=0.
+$$
 
 The premium remains in cash and accrues the account's lending rate. The option liability is still owed at expiry, so this baseline isolates the result of carrying no stock hedge.
+
+---
 
 ### <b>Fixed stock holding</b>
 
 Choose a holding at entry and keep it until expiry:
 
-$$h_n=h_*,\qquad 0\leq n<N.$$
+$$
+h_n=h_*,\qquad 0\leq n<N.
+$$
 
-The constant $h_*$ is the number of shares held per option share-equivalent. A positive holding can offset a short call; a negative holding can offset a short put. For an illustrative starting value, one might use $+0.5$ shares for a call or $-0.5$ for a put. A stock split changes the share units, not the economic position.
+The constant $h_*$ is the number of shares held per option share-equivalent. A positive holding can offset a short call, and a negative holding can offset a short put.
+
+---
 
 ### <b>Black–Scholes delta</b>
 
@@ -73,7 +92,9 @@ $$
 h_n=\Delta_n^{\mathrm{BS}}.
 $$
 
-The delta changes as the stock price and time to expiry change. Rebalancing follows the stated schedule; it does not imply continuous trading between closes.
+The delta changes as the stock price and time to expiry change. Rebalancing follows the stated schedule and does not imply continuous trading between closes.
+
+---
 
 ### <b>Black–Scholes delta with a no-trade band</b>
 
@@ -87,26 +108,31 @@ h_n^-, & |\Delta_n^{\mathrm{BS}}-h_n^-|\leq\varepsilon.
 \end{cases}
 $$
 
-At exactly $\varepsilon$ shares from the target, keep the current position. A band reduces trading only when the price delta stays near the current holding; it is a trading rule, not a claim that one band width is always optimal.
+At exactly $\varepsilon$ shares from the target, keep the current position. Note that a band reduces trading only when the price delta stays near the current holding.
+
+---
 
 ### <b>Heston price delta</b>
 
 Use the sensitivity of the Heston reference price to the stock price while holding the variance estimate and other model inputs fixed:
 
-$$h_n=\left.\frac{\partial\Pi(S,v)}{\partial S}\right|_{v=\widehat v_n}.$$
+$$
+h_n=\left.\frac{\partial\Pi(S,v)}{\partial S}\right|_{v=\widehat v_n}.
+$$
 
-This accounts for the changing variance level in the option value, but not the effect of a stock move on a future variance state. It is a price delta, not automatically the best hedge for minimizing terminal error.
+This accounts for the changing variance level in the option value, but not the effect of a stock move on a future variance state.
 
-The following methods calculate the same reference price delta in different ways. For these formulas, assume a European payoff, deterministic integrated interest $R$ and continuous proportional dividend yield $Q$ from now to expiry, and Heston stock dynamics that are multiplicative in the current price $S$. Hold the current variance and model parameters fixed when changing $S$. A discrete cash-dividend model needs a separate derivation.
+The following methods calculate the same reference price delta in different ways. For these formulas, we assume a European payoff, deterministic integrated interest $R$ and continuous proportional dividend yield $Q$ from now to expiry, and Heston stock dynamics that are multiplicative in the current price $S$. We also hold the current variance and model parameters fixed when changing $S$.
 
-**Fourier inversion.** A standard approach for European options is the characteristic-function method in [Heston's original paper](https://doi.org/10.1093/rfs/6.2.327). It uses the characteristic function of the log terminal stock price,
+
+<b>Fourier inversion.</b> A standard approach for European options is the characteristic-function method in [Heston's original paper](https://doi.org/10.1093/rfs/6.2.327). It uses the characteristic function of the log terminal stock price:
 
 $$
 \phi(u)=\mathbb E^{\mathbb Q}\!\left[e^{iu\log S_T}\mid S,v\right],
 \qquad i^2=-1.
 $$
 
-The Heston model supplies $\phi$ analytically. Fourier inversion gives the stock-weighted probability of ending above the strike,
+If the Heston model supplies $\phi$ analytically, Fourier inversion gives the stock-weighted probability of ending above the strike,
 
 $$
 P_1=\frac12+\frac1\pi\int_0^\infty
@@ -115,16 +141,16 @@ P_1=\frac12+\frac1\pi\int_0^\infty
 \right]du.
 $$
 
-Here $\operatorname{Re}$ takes the real part and $\phi(-i)=\mathbb E^{\mathbb Q}[S_T]=Se^{R-Q}$. Then the call and put deltas are
+Here, $\operatorname{Re}$ takes the real part and $\phi(-i)=\mathbb E^{\mathbb Q}[S_T]=Se^{R-Q}$. The call and put deltas are:
 
 $$
 \Delta_C=e^{-Q}P_1,\qquad
 \Delta_P=e^{-Q}(P_1-1).
 $$
 
-The put expression follows from put–call parity. Evaluating the integral requires numerical quadrature, careful handling near $u=0$ and a sufficiently long integration range. Fourier quadrature is a common choice for vanilla Heston options, but a particular browser method has not yet been selected or validated for this app.
+where the put expression follows from [put–call parity](https://en.wikipedia.org/wiki/Put%E2%80%93call_parity). Evaluating the integral requires numerical quadrature, careful handling near $u=0$, and a sufficiently long integration range.
 
-**Pathwise Monte Carlo.** Another approach is to simulate $M$ risk-neutral Heston paths, then average how the payoff changes with the starting stock price. Because the assumed stock dynamics are multiplicative, each terminal price changes in proportion to $S$: $\partial S_T^{(j)}/\partial S=S_T^{(j)}/S$. Away from the payoff kink, this gives
+<b>Pathwise Monte Carlo.</b> Another approach is to simulate $M$ [risk-neutral](https://en.wikipedia.org/wiki/Risk-neutral_measure) Heston paths, then average how the payoff changes with the starting stock price. Because the assumed stock dynamics are multiplicative, each terminal price changes in proportion to $S$: $\partial S_T^{(j)}/\partial S=S_T^{(j)}/S$. Away from the payoff kink, this gives:
 
 $$
 \widehat\Delta_C=\frac{e^{-R}}{M}\sum_{j=1}^{M}
@@ -133,20 +159,22 @@ $$
 \mathbf 1_{\{S_T^{(j)}<K\}}\frac{S_T^{(j)}}{S}.
 $$
 
-The indicator $\mathbf 1$ is one when its condition holds and zero otherwise. In other words, only paths ending in the money contribute. The estimate has sampling error, and discretizing the simulated variance and stock paths can add bias; increasing the path count alone does not remove that bias. [Glasserman's Monte Carlo reference](https://business.columbia.edu/faculty/research/monte-carlo-methods-financial-engineering) discusses simulation methods for valuing and measuring the risks of derivatives.
+The indicator $\mathbf 1$ is one when its condition holds and zero otherwise. _In other words,_ only paths ending in the money contribute. The estimate has [sampling error](https://en.wikipedia.org/wiki/Sampling_error), and discretizing the simulated variance and stock paths can add [bias](https://en.wikipedia.org/wiki/Discretization_error); increasing the path count alone does not remove that bias. [Glasserman's Monte Carlo reference](https://business.columbia.edu/faculty/research/monte-carlo-methods-financial-engineering) discusses simulation methods for valuing and measuring the risks of derivatives.
 
-**Finite-difference check.** A second numerical check bumps the starting price by a small amount $\epsilon$ and reprices the option:
+More about [numerical integration](https://giacomomaggiore.com/notes/20-numerical-solution-sde#4).
+
+<b>Finite-difference check.</b> A second numerical check bumps the starting price by a small amount $\epsilon$ and reprices the option:
 
 $$
 \Delta_{\mathrm{bump}}\approx
 \frac{\Pi(S+\epsilon,v)-\Pi(S-\epsilon,v)}{2\epsilon}.
 $$
 
-Keep $v$ and the other model inputs fixed. When using Monte Carlo for both prices, reuse the same random shocks to reduce noise. The bump must be small enough to approximate the derivative but not so small that numerical or simulation noise dominates. Compare results across bump sizes and against an independent method rather than assuming one estimate is exact.
+where $v$ and the other model inputs are kept fixed. When using Monte Carlo for both prices, reuse the same random shocks to reduce noise. The bump must be small enough to approximate the derivative but not so small that numerical or simulation noise dominates. Always compare results across bump sizes and against an independent method rather than assuming one estimate is exact.
 
 ### <b>Conditional neural hedge</b>
 
-The [deep hedging research of Bühler and co-authors](https://doi.org/10.1080/14697688.2019.1571683) studies policies that select trades using the current market and account state. A conditional neural hedge follows that idea: it maps information available at the decision to a stock holding.
+The [deep hedging research of Bühler and co-authors](https://doi.org/10.1080/14697688.2019.1571683) studies policies that select trades using the current market and account state. A conditional neural hedge follows that idea: it maps information available at the decision to a stock holding:
 
 $$
 h_n=f_\vartheta(x_n),\qquad
@@ -155,13 +183,13 @@ h_n=f_\vartheta(x_n),\qquad
 \right].
 $$
 
-Here $x_n$ is the strategy's allowed information at time $n$, $V_N$ is the hedge account value after liquidation, $H$ is the option payoff, and $S_0$ is the starting stock price. Training must include the modelled funding, transaction costs, dividends, and account state. Replay uses a frozen, validated policy; it must not train on the path being shown.
+Here, $x_n$ is the strategy's allowed information at time $n$, $V_N$ is the hedge account value after liquidation, $H$ is the option payoff, and $S_0$ is the starting stock price. The neural and conditional signature policies train across supported contracts, premium choices and rebalance schedules, with the same fixed transaction-cost rate and borrowing spread used for replay. Training also accounts for dividends and the strategy's own account state. Replay uses a frozen, validated policy, so the network must not train on the path being shown.
 
 ### <b>Conditional signature hedge</b>
 
 The signature turns a path into a collection of features describing how its coordinates moved together and in what order. Unlike a snapshot of today's stock price and variance estimate, these features can distinguish some different histories that end at the same state. [Chevyrev and Kormilitzin's introduction to signatures](https://arxiv.org/abs/1603.03788) develops the idea and its properties in more detail.
 
-**The path and its signature.** Let $X_t=(X_t^1,\ldots,X_t^d)$ be a path with $d$ coordinates. For example, the coordinates could be time, stock price divided by its starting value, and a scaled variance estimate. Join the observed points with straight lines to obtain a piecewise-linear path. Its signature through time $t$, truncated at depth $m$, is
+Let $X_t=(X_t^1,\ldots,X_t^d)$ be a path with $d$ coordinates. For example, the coordinates could be time, stock price divided by its starting value, and a scaled variance estimate. Join the observed points with straight lines to obtain a piecewise-linear path. Its signature through time $t$, truncated at depth $m$, is:
 
 $$
 \operatorname{Sig}^{(m)}(X)_{0,t}=
@@ -179,9 +207,11 @@ S^{ij}_{0,t}=\int_{0<u<v<t}dX_u^i\,dX_v^j,
 S^{ji}_{0,t}=\int_{0<u<v<t}dX_u^j\,dX_v^i.
 $$
 
-In $S^{ij}$, coordinate $i$ moves at the earlier integration time and $j$ at the later time. These ordered terms need not be equal. As a simple example, take two piecewise-linear paths starting at $(0,0)$ and ending at $(1,1)$. If the first moves right and then up, $(S^{12},S^{21})=(1,0)$. If the second moves up and then right, $(S^{12},S^{21})=(0,1)$. Both have the same endpoint and level-one changes, but level two distinguishes their order. A truncated signature does not distinguish every possible path; depth and chosen coordinates determine what information it can represent.
+In $S^{ij}$, coordinate $i$ moves at the earlier integration time and $j$ at the later time. These ordered terms need not be equal. As a simple example, take two piecewise-linear paths starting at $(0,0)$ and ending at $(1,1)$. If the first moves right and then up, $(S^{12},S^{21})=(1,0)$. If the second moves up and then right, $(S^{12},S^{21})=(0,1)$.
 
-**Updating without looking ahead.** At decision $n$, calculate the signature of the path prefix ending at $n$, not the completed contract path. For a new straight-line increment $\Delta X$, Chen's identity updates the first two levels:
+Both have the same endpoint and level-one changes, but level two distinguishes their order. _Note that_ a truncated signature does not distinguish every possible path, but depth and chosen coordinates determine what information it can represent.
+
+At decision $n$, calculate the signature of the path prefix ending at $n$. For a new straight-line increment $\Delta X$, Chen's identity updates the first two levels:
 
 $$
 \begin{aligned}
@@ -194,15 +224,17 @@ $$
 
 The cross term combines the earlier path with the new move. Including time as a coordinate can help the features reflect when moves occur, while normalizing inputs helps keep their scales manageable. Feature standardization must be fitted on training data only.
 
-**From features to a hedge.** Combine the causal signature prefix with contract and account information in an augmented feature map $\phi$:
+We then combine the causal signature prefix with contract and account information in an augmented feature map $\phi$:
 
 $$
 h_n=a^\top\phi\!\left(\operatorname{Sig}^{(m)}(X_{0:n}),x_n\right).
 $$
 
-Here $h_n$ is the stock holding, $a$ is a vector of fitted coefficients, and $x_n$ can include the strike, option type, remaining time, previous holding and cash. The feature map needs suitable interactions between the path and contract information; simply naming an input does not ensure the policy can use it effectively. The signature summarizes history, but it does not replace current account state or reveal future prices.
+Here, $h_n$ is the stock holding, $a$ is a vector of fitted coefficients, and $x_n$ can include the strike, option type, remaining time, previous holding, and cash. The feature map needs suitable interactions between the path and contract information; simply naming an input does not ensure the policy can use it effectively.
 
-The proposed policy fits $a$ offline by running simulated trades through the account to expiry and minimizing terminal hedging error. Funding sign changes and transaction costs make that objective nonlinear in the coefficients, even when the holding rule is linear in its features. The depth, inputs and model have not yet been validated for this app; the frozen policy must use only information available at each replay decision.
+The proposed policy fits $a$ offline by running simulated trades through the account to expiry and minimizing terminal hedging error. Funding sign changes and transaction costs make that objective nonlinear in the coefficients, even when the holding rule is linear in its features.
+
+More on the [signature transform in finance](https://giacomomaggiore.com/notes/21-seminar-computational-finance).
 
 ### <b>Frictionless ridge signature benchmark</b>
 
@@ -216,3 +248,12 @@ $$
 $$
 
 The fitted rule is then replayed through the same funding and trading-cost ledger as the other strategies. That makes it a useful reference for comparison, not a policy trained to optimize those costs or borrowing conditions.
+
+---
+
+## <b>Additional resources</b>
+
+- <a href="https://giacomomaggiore.com/blog/27-hedging-1" target="_blank">Hedging: formulas, networks and pahts</a>
+- <a href="https://signatory.readthedocs.io/en/latest/pages/understanding/whataresignatures.html" target="_blank" rel="noopener noreferrer">What is the signature transform?</a>
+- <a href="https://arxiv.org/abs/1802.03042" target="_blank" rel="noopener noreferrer">Deep Hedging</a>
+- <a href="https://medium.com/@lomashbhuva/ridge-regression-a-comprehensive-guide-to-overfitting-prevention-6346894df0d0" target="_blank" rel="noopener noreferrer">Ridge Regression: A Comprehensive Guide to Overfitting Prevention</a>
